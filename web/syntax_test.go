@@ -108,6 +108,10 @@ assert.deepEqual(runNodeChoices({...chained,status:'waiting',nodes:{first:{statu
 assert.equal(canRerunFromHere({...chained,status:'waiting',nodes:{first:{status:'waiting_approval'},second:{status:'pending'}}},'second'),false);
 assert.deepEqual(runNodeChoices({...chained,nodes:{first:{status:'succeeded'},second:{status:'failed'}}}).map(n=>n.id),['first','second']);
 assert.equal(canRerunFromHere({...chained,nodes:{first:{status:'succeeded'},second:{status:'failed'}}},'second'),true);
+const branched={...run,workflowSnapshot:{id:'wf',nodes:[{id:'first'},{id:'yes'},{id:'no'}],edges:[{id:'no-edge',source:'first',target:'no',condition:{}},{id:'yes-edge',source:'first',target:'yes',condition:{}}]},nodes:{first:{status:'succeeded',routeDecision:{edgeKeyVersion:1,selectedEdges:{'id:yes-edge':true,'id:no-edge':false}}},yes:{status:'failed'},no:{status:'skipped'}}};
+assert.deepEqual(runNodeChoices(branched).map(n=>n.id),['first','yes']);
+branched.nodes.first.routeDecision={selectedEdges:{'0':false,'1':true}};
+assert.deepEqual(runNodeChoices(branched).map(n=>n.id),['first','yes']);
 const failed = issueActionButtons({id:'issue-1',run,stage:'failed'});
 assert.equal((failed.match(/class="issue-act /g)||[]).length, 1);
 assert.ok(failed.includes('处理失败'));
@@ -426,6 +430,7 @@ const start = appCode.indexOf("function isLoopbackHost(");
 const end = appCode.indexOf("async function boot()");
 if (start < 0 || end < 0) process.exit(2);
 eval(appCode.slice(start, end));
+global.window = { __AGENTFLOW_APP_DOMAIN__: "oa.example.com" };
 const loginUrl = "https://sso.example.com/signin";
 const cases = [
   [{isGuest:true, hostname:"localhost", loginUrl}, false],
@@ -435,6 +440,8 @@ const cases = [
   [{isGuest:true, hostname:"loopforge.example.com", loginUrl}, false],
   [{isGuest:true, hostname:"loopforge.example.com", loginUrl, bypassAutoAuth:true}, false],
   [{isGuest:true, hostname:"loopforge.example.com", loginUrl, authErr:"exchange_failed"}, false],
+  [{isGuest:true, hostname:"oa.example.com", loginUrl}, true],
+  [{isGuest:true, hostname:"oa.example.com", loginUrl, accountDisabled:true}, false],
   [{isGuest:false, hostname:"loopforge.example.com", loginUrl}, false],
 ];
 for (const [input, want] of cases) {
